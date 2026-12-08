@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center;
+    background: #f6f5ef; color: #183c36; font: 16px "Segoe UI", sans-serif }
+  main { width: min(92vw, max(320px, 77svh), 608px); padding: 18px 0 }
+  header, footer { display: flex; align-items: center; justify-content: space-between }
+  h1 { margin: 0; font: bold 38px Georgia, serif; letter-spacing: -1px }
+  button { border: 0; cursor: pointer }
+  #reset { background: #184d43; color: white; border-radius: 9px;
+    padding: 11px 18px; font: 600 15px "Segoe UI", sans-serif }
+  #reset:hover { background: #26695c }
+  #board { display: grid; grid-template-columns: repeat(8, 1fr); container-type: inline-size;
+    margin: 18px 0; border: 6px solid #214b42; border-radius: 12px;
+    overflow: hidden; box-shadow: 0 10px 24px #183c361a }
+  .square { position: relative; display: grid; place-items: center; aspect-ratio: 1;
+    min-width: 0; padding: 0; background: #e4ebd9; color: #296054 }
+  .dark { background: #609886; color: #fff }
+  .last { box-shadow: inset 0 0 0 60px #ffd15268 }
+  .selected { background: #efbe57; color: #573c11 }
+  .check { background: #eb8876 }
+  .piece { color: #182824; font: 10cqw/1 "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+    paint-order: stroke; -webkit-text-stroke: .3cqw #dbe7dc }
+  .white { color: #fffef7; -webkit-text-stroke: .5cqw #182824 }
+  .square small { position: absolute; font: bold max(9px, 2cqw) sans-serif }
+  .rank { top: 3%; left: 5% }
+  .file { bottom: 2%; right: 5% }
+  .target::after { content: ""; position: absolute; inset: 35%; background: #143d3670; border-radius: 50% }
+  .target:has(.piece)::after { inset: 2%; background: none; border: .65cqw solid #143d3670 }
+  button:focus-visible { outline: 3px solid #ed9b21; outline-offset: -3px }
+  #message::before { content: "●"; margin-right: 9px; color: #327d67 }
+  footer span { color: #52665e; font-size: 14px }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Chess</h1><button id="reset">↻ &nbsp;New game</button></header>
+  <div id="board" aria-label="Chessboard" role="group"></div>
+  <footer><strong id="message" role="status"></strong><span>You play White</span></footer>
+</main>
+<script src="engine.js"></script>
+<script>
+const grid = document.querySelector("#board");
+const message = document.querySelector("#message");
+const names = ["", "pawn", "knight", "bishop", "rook", "queen", "king"];
+let game, moves, selected, last, timer;
+
+function draw() {
+    const check = inCheck(game);
+    let text = game.turn === 1 ? "Your turn" : "Thinking…";
+    if (check) text += " · Check";
+    if (!moves.length) text = !check ? "Stalemate · Draw" :
+        game.turn === 1 ? "Checkmate · You lose" : "Checkmate · You win";
+    message.textContent = text;
+
+    game.board.forEach((p, i) => {
+        const cell = grid.children[i];
+        const file = "abcdefgh"[i % 8], rank = 8 - Math.floor(i / 8);
+        const color = p > 0 ? "white" : "black";
+        cell.className = (i + rank) % 2 ? "square dark" : "square";
+        if (i === last?.from || i === last?.to) cell.classList.add("last");
+        if (i === selected) cell.classList.add("selected");
+        if (check && p === game.turn * KING) cell.classList.add("check");
+        if (moves.some(m => m.from === selected && m.to === i)) cell.classList.add("target");
+        cell.setAttribute("aria-label", file + rank + (p ? " " + color + " " + names[Math.abs(p)] : ""));
+        cell.innerHTML = p ? `<span class="piece ${color}">${" ♟♞♝♜♛♚"[Math.abs(p)]}&#xfe0e;</span>` : "";
+        if (file === "a") cell.innerHTML += `<small class="rank">${rank}</small>`;
+        if (rank === 1) cell.innerHTML += `<small class="file">${file}</small>`;
+    });
+}
+
+function update(move) {
+    game = move ? play(game, move) : newGame();
+    last = move;
+    selected = null;
+    moves = legalMoves(game);
+    draw();
+    if (game.turn === -1 && moves.length)
+        timer = setTimeout(() => update(search(game).move), 200);
+}
+
+for (let i = 0; i < 64; i++) {
+    const cell = document.createElement("button");
+    cell.onclick = () => {
+        if (game.turn !== 1 || !moves.length) return;
+        const move = moves.find(m => m.from === selected && m.to === i);
+        if (move) return update(move);
+        selected = game.board[i] > 0 && selected !== i ? i : null;
+        draw();
+    };
+    grid.append(cell);
+}
+document.querySelector("#reset").onclick = () => { clearTimeout(timer); update(); };
+update();
+</script>
+</body>
+</html>
